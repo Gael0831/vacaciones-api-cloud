@@ -1,0 +1,697 @@
+{
+  "name": "Solicitud de vacaciones - Cloud",
+  "nodes": [
+    {
+      "name": "Nueva solicitud de tiempo libre",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "id": "fa8eebb6-47d5-4ed0-bcca-f0edab2ee0a7",
+      "position": [
+        -128,
+        -16
+      ],
+      "parameters": {
+        "formTitle": "Solicitud de vacaciones",
+        "formDescription": "Completa el formulario para solicitar tus vacaciones o días de descanso.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nombre completo",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Correo electrónico",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Fecha inicio",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Fecha de retorno",
+              "fieldType": "date",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Comentarios",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": true,
+          "buttonLabel": "Enviar",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Información enviada correctamente."
+            }
+          },
+          "customCss": ":root {\n  --color-header: #1e3a8a;\n  --color-label: #334155;\n  --color-submit-btn-bg: #2563eb;\n  --color-submit-btn-text: #ffffff;\n  --color-focus-border: #2563eb;\n}\n\nbody {\n  background: linear-gradient(135deg, #0f172a, #2563eb);\n  min-height: 100vh;\n}\n\ninput, textarea {\n  border-radius: 8px !important;\n}\n\nbutton {\n  border-radius: 8px !important;\n  font-weight: bold !important;\n}"
+        }
+      },
+      "webhookId": "af882e22-596a-4ff3-9662-243a6d066723"
+    },
+    {
+      "name": "Extraer variables de la solicitud",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "id": "84693925-fb4d-496f-9a2c-b98a77796ac4",
+      "position": [
+        96,
+        160
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({\n  email: $json['Correo electrónico'].trim(),\n  fullName: $json['Nombre completo'],\n  startDate: $json['Fecha inicio'],\n  endDate: $json['Fecha de retorno'],\n  comments: $json['Comentarios'],\n  daysRequested: (Date.parse($json['Fecha de retorno']) - Date.parse($json['Fecha inicio'])) / 86400000 + 1\n}) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "¿Cumple con la anticipación?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "id": "f4ed8449-b4a1-47f5-8e2d-1acc3ca1af85",
+      "position": [
+        272,
+        -16
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c6ca2ccd-b1dd-4bde-b452-e9a0ffa4a272",
+              "leftValue": "={{ (Date.parse($json.startDate) - Date.parse($today.toISODate())) / 86400000 }}",
+              "rightValue": 7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "¿Las fechas son correctas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "id": "083f2605-a1b6-48b4-a902-56b115101c26",
+      "position": [
+        496,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b2fedcfa-8ef4-40b0-bbd0-f26f11f4b764",
+              "leftValue": "={{ Number($json.daysRequested) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Añadir error - Tiempo de solicitud",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "id": "081ddb6b-cfde-40a6-aebe-0beeb69e587a",
+      "position": [
+        496,
+        128
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"ok\": false, \"message\": \"Se debe solicitar con 7 días de anticipación.\"}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Añadir error - Fechas incorrectas.",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "id": "bd4bf907-9b68-4f3d-95f6-88b9c85e9719",
+      "position": [
+        720,
+        32
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"ok\": false, \"message\": \"La fecha de retorno es anterior a la fecha de inicio. Verifique su solicitud.\"}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Añadir error - Vacaciones insuficientes.",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "id": "bb63cc17-9ded-47d7-a3a6-c9db71078e01",
+      "position": [
+        1232,
+        16
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ ok: false, message: $json.message }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Consultar saldo por API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "76ca8582-bf55-4f9d-8cc5-0b36e35b9247",
+      "position": [
+        928,
+        -224
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://REEMPLAZA-TU-SERVICIO.onrender.com/api/vacaciones/consultar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { email: $('Extraer variables de la solicitud').first().json.email, diasSolicitados: Number($('Extraer variables de la solicitud').first().json.daysRequested) } }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "name": "Descontar saldo por API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "afd6c0d6-c53e-498f-afce-a889e1bfb664",
+      "position": [
+        2260,
+        -224
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://REEMPLAZA-TU-SERVICIO.onrender.com/api/vacaciones/descontar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { email: $('Extraer variables de la solicitud').first().json.email, diasSolicitados: Number($('Extraer variables de la solicitud').first().json.daysRequested), solicitudId: new Date($('Nueva solicitud de tiempo libre').first().json.submittedAt).toISOString() } }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "name": "¿Tiene suficientes vacaciones?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "id": "2a621db7-df94-4348-8a44-03461138905c",
+      "position": [
+        1152,
+        -224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d38c18c2-c79b-400b-b842-0689178e8a25",
+              "leftValue": "={{ $json.puedeContinuar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Enviar mensaje a recursos humanos",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "id": "da40b7e7-2f1a-42f6-b158-622a4f9aee98",
+      "position": [
+        1376,
+        -224
+      ],
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=## 📋 Nueva solicitud de vacaciones\n\n**Empleado:** {{ $('Extraer variables de la solicitud').first().json.fullName }}\n**Correo:** {{ $('Extraer variables de la solicitud').first().json.email }}\n\n**Fecha de inicio:** {{ $('Extraer variables de la solicitud').first().json.startDate }}\n**Fecha de retorno:** {{ $('Extraer variables de la solicitud').first().json.endDate }}\n**Días solicitados:** {{ $('Extraer variables de la solicitud').first().json.daysRequested }}\n\n**Comentarios:**\n{{ $('Extraer variables de la solicitud').first().json.comments }}\n\n⏳ Pendiente de revisión.\n[Aprobar o rechazar vacaciones]({{ $execution.resumeFormUrl }})",
+        "options": {}
+      },
+      "webhookId": "9a2336ca-5b77-40bc-ad91-879501296d38"
+    },
+    {
+      "name": "Esperar a Recursos Humanos 48 horas.",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "id": "255521ba-5c75-4ff8-96a7-f2963157dcaa",
+      "position": [
+        1600,
+        -224
+      ],
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Aprobar tiempo libre",
+        "formDescription": "=Empleado: {{ $('Extraer variables de la solicitud').first().json.fullName }}\n\nDías solicitados: {{ $('Extraer variables de la solicitud').first().json.daysRequested }}\n\nPeriodo: {{ $('Extraer variables de la solicitud').first().json.startDate }} al {{ $('Extraer variables de la solicitud').first().json.endDate }}",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "¿Aprobar o Rechazar?",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "aprobar"
+                  },
+                  {
+                    "option": "rechazar"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Motivo",
+              "fieldType": "textarea",
+              "placeholder": "Escribe el motivo del rechazo"
+            }
+          ]
+        },
+        "limitWaitTime": true,
+        "resumeAmount": 2,
+        "resumeUnit": "days",
+        "options": {}
+      },
+      "webhookId": "1f6b4e07-bd70-4d9c-b4be-1ddcccc576ea"
+    },
+    {
+      "name": "¿RH respondió el formulario?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "id": "d614d4d4-597b-454f-930c-7c4d2de783c7",
+      "position": [
+        1824,
+        -224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "10b7662a-b607-48dc-8ae0-fef5fc1e84d7",
+              "leftValue": "={{ ['aprobar', 'rechazar'].includes(String($json['¿Aprobar o Rechazar?'] ?? '').trim().toLowerCase()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "¿Recursos Humanos aprueba la solicitud?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "id": "4c2cbea2-af79-419b-a41b-9294b127dd71",
+      "position": [
+        2048,
+        -224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "bc7347d4-d116-4bed-bc3f-489b7337e872",
+              "leftValue": "={{ String($json['¿Aprobar o Rechazar?'] ?? '').trim().toLowerCase() }}",
+              "rightValue": "aprobar",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Añadir error - Rechazado por Recursos Humanos.",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "id": "8c738142-74b3-4423-863f-803fd9d215cd",
+      "position": [
+        2280,
+        64
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ ok: false, message: String($json.Motivo ?? '').trim() || 'No se indicó un motivo de rechazo.' }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Crear evento de vacaciones de empleado.",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "id": "65febdea-62ac-452b-a6e5-6cbba95e5743",
+      "position": [
+        2490,
+        -224
+      ],
+      "parameters": {
+        "resource": "event",
+        "operation": "create",
+        "calendar": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "start": "={{ DateTime.fromISO($('Extraer variables de la solicitud').first().json.startDate, { zone: 'America/Mexico_City' }).toISO() }}",
+        "end": "={{ DateTime.fromISO($('Extraer variables de la solicitud').first().json.endDate, { zone: 'America/Mexico_City' }).plus({ days: 1 }).toISO() }}",
+        "additionalFields": {
+          "summary": "=Vacaciones de {{ $('Extraer variables de la solicitud').first().json.fullName }} - {{ $('Extraer variables de la solicitud').first().json.daysRequested }} días"
+        }
+      }
+    },
+    {
+      "name": "Enviar correo de rechazo",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "id": "a0be7944-2f25-4757-ab9e-5d02af565445",
+      "position": [
+        816,
+        224
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Extraer variables de la solicitud').first().json.email }}",
+        "subject": "Rechazo de solicitud de vacaciones",
+        "message": "=<h2>Solicitud de vacaciones rechazada</h2><p>Hola, {{ $('Extraer variables de la solicitud').first().json.fullName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}.</p><p>{{ $json.message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p><p>Por favor, envía nuevamente tu solicitud.</p><p>Atentamente,<br>Recursos Humanos.</p>",
+        "options": {}
+      },
+      "webhookId": "541e23ae-e379-4c70-94f2-e21b81a75167"
+    },
+    {
+      "name": "Enviar correo - Rechazado por RH.",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "id": "aa855eda-f4f9-4f84-a376-9975706a76af",
+      "position": [
+        2512,
+        64
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Extraer variables de la solicitud').first().json.email }}",
+        "subject": "Solicitud rechazada por Recursos Humanos",
+        "message": "=<h2>Solicitud de vacaciones rechazada</h2><p>Recursos Humanos ha revisado tu solicitud.</p><h3>Motivo del rechazo</h3><p>{{ $json.message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p><p>Atentamente, Recursos Humanos.</p>",
+        "options": {}
+      },
+      "webhookId": "020f5f65-dfd2-49ad-8320-27d7db5cf532"
+    },
+    {
+      "name": "Enviar mensaje aprobado.",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "id": "511416b3-c24c-4c59-8530-2d6c870a5eed",
+      "position": [
+        2720,
+        -224
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Extraer variables de la solicitud').first().json.email }}",
+        "subject": "Vacaciones aprobadas por Recursos Humanos",
+        "message": "=<h2>¡Solicitud de vacaciones aprobada!</h2><p>Recursos Humanos ha autorizado tus vacaciones.</p><p>Inicio: {{ $('Extraer variables de la solicitud').first().json.startDate }}</p><p>Retorno: {{ $('Extraer variables de la solicitud').first().json.endDate }}</p><p>Días disponibles restantes: {{ $('Descontar saldo por API').first().json.vacation_days }}</p><p>¡Disfruta tu descanso!</p>",
+        "options": {}
+      },
+      "webhookId": "9590bf0a-1578-4030-8235-5b2b37938baf"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Nueva solicitud de tiempo libre": {
+      "main": [
+        [
+          {
+            "node": "Extraer variables de la solicitud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer variables de la solicitud": {
+      "main": [
+        [
+          {
+            "node": "¿Cumple con la anticipación?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cumple con la anticipación?": {
+      "main": [
+        [
+          {
+            "node": "¿Las fechas son correctas?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Añadir error - Tiempo de solicitud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Añadir error - Tiempo de solicitud": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo de rechazo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Las fechas son correctas?": {
+      "main": [
+        [
+          {
+            "node": "Consultar saldo por API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Añadir error - Fechas incorrectas.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Añadir error - Fechas incorrectas.": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo de rechazo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar saldo por API": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene suficientes vacaciones?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene suficientes vacaciones?": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje a recursos humanos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Añadir error - Vacaciones insuficientes.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Añadir error - Vacaciones insuficientes.": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo de rechazo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar mensaje a recursos humanos": {
+      "main": [
+        [
+          {
+            "node": "Esperar a Recursos Humanos 48 horas.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar a Recursos Humanos 48 horas.": {
+      "main": [
+        [
+          {
+            "node": "¿RH respondió el formulario?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿RH respondió el formulario?": {
+      "main": [
+        [
+          {
+            "node": "¿Recursos Humanos aprueba la solicitud?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Recursos Humanos aprueba la solicitud?": {
+      "main": [
+        [
+          {
+            "node": "Descontar saldo por API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Añadir error - Rechazado por Recursos Humanos.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Añadir error - Rechazado por Recursos Humanos.": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo - Rechazado por RH.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descontar saldo por API": {
+      "main": [
+        [
+          {
+            "node": "Crear evento de vacaciones de empleado.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear evento de vacaciones de empleado.": {
+      "main": [
+        [
+          {
+            "node": "Enviar mensaje aprobado.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Mexico_City"
+  }
+}
